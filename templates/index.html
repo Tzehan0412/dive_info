@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <title>潛水點風浪觀測小幫手</title>
+
+    <style>
+        /* 整體背景 */
+        body {
+            font-family: "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+            background: linear-gradient(135deg, #a8d8ff, #d4f1ff);
+        }
+
+        /* 主卡片 */
+        .container {
+            background: #ffffff;
+            width: 450px;
+            padding: 35px;
+            border-radius: 20px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.12);
+            text-align: center;
+            animation: fadeIn 0.6s ease;
+        }
+
+        h1 {
+            color: #0077b6;
+            margin-bottom: 25px;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        h3 {
+            color: #023e8a;
+            font-size: 18px;
+            margin-top: 25px;
+            margin-bottom: 8px;
+        }
+
+        select,
+        button {
+            width: 90%;
+            padding: 12px;
+            font-size: 16px;
+            margin-top: 12px;
+            border-radius: 12px;
+            border: 1px solid #cfd9df;
+            background: #ffffff;
+            transition: all 0.25s ease;
+        }
+
+        /* 下拉 hover */
+        select:hover {
+            border-color: #0096c7;
+            box-shadow: 0 0 8px rgba(0, 150, 199, 0.3);
+        }
+
+        /* 按鈕 */
+        button {
+            background: #0077b6;
+            color: white;
+            border: none;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            background: #0096c7;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(0, 119, 182, 0.25);
+        }
+
+        /* 結果卡片 */
+        #result {
+            margin-top: 28px;
+            padding: 25px;
+            border-radius: 16px;
+            background: #f0faff;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.05);
+            text-align: left;
+            font-size: 17px;
+            animation: fadeInUp 0.6s ease;
+        }
+
+        #result h3 {
+            color: #0077b6;
+        }
+
+        #result h4 {
+            margin-top: 20px;
+            color: #023e8a;
+            font-weight: 700;
+        }
+
+        /* 動畫 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+
+<body>
+
+    <script>
+        const DIVING_SPOTS = {{ areas | tojson }};
+        function updateSpotSelect() {
+            let area = document.getElementById("areaSelect").value;
+            let spotSelect = document.getElementById("spotSelect");
+
+            spotSelect.innerHTML = "<option value=''>請選擇潛點</option>";
+
+            if (!area) return;
+
+            DIVING_SPOTS[area].forEach(spot => {
+                let op = document.createElement("option");
+                op.value = spot.name;
+                op.textContent = spot.name;
+                spotSelect.appendChild(op);
+            });
+        }
+    </script>
+
+    <div class="container">
+        <h1>🌊 潛水點風浪觀測小幫手</h1>
+
+        <h3>請選擇地區：</h3>
+        <select id="areaSelect" onchange="updateSpotSelect()">
+            <option value="">請選擇地區</option>
+            {% for area in areas %}
+            <option value="{{ area }}">{{ area }}</option>
+            {% endfor %}
+        </select>
+
+        <h3>請選擇潛點：</h3>
+        <select id="spotSelect">
+            <option value="">請先選地區</option>
+        </select>
+
+        <h3>查詢時間（0~23點）：</h3>
+        <select id="hourSelect">
+            {% for h in hours %}
+            <option value="{{ h }}">{{ h }} 時</option>
+            {% endfor %}
+        </select>
+
+        <button onclick="fetchData()">查詢海況</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function fetchData() {
+            const area = document.getElementById("areaSelect").value;
+            const spotName = document.getElementById("spotSelect").value;
+            const hour = document.getElementById("hourSelect").value;
+
+            const res = await fetch(`/api?area=${area}&spot=${spotName}&hour=${hour}`);
+            const data = await res.json();
+
+            let bestText = "";
+
+            if (data.best_hours.length > 0) {
+                bestText = data.best_hours.map(h => `${h}:00`).join("、");
+            } else {
+                bestText = "❌ 今天沒有適合的時段";
+            }
+
+            document.getElementById("result").innerHTML = `
+                <h3>📍 ${data.spot}</h3>
+                🕒 時間：${data.time}<br>
+                🌡️ 氣溫：${data.temperature}°C<br>
+                💨 風速：${data.wind_speed} m/s<br>
+                🌊 浪高：${data.wave_height} m<br><br>
+
+                <strong style="font-size:18px;color:#0077b6;">
+                    ${data.suggestion}
+                </strong>
+
+                <h4>⭐ 最佳潛水時段：</h4>
+                <p>${bestText}</p>
+            `;
+        }
+    </script>
+
+</body>
+
+</html>
